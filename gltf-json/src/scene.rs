@@ -116,3 +116,54 @@ impl Default for UnitQuaternion {
 }
 
 impl Validate for UnitQuaternion {}
+
+#[cfg(test)]
+mod tests {
+    use super::{Node, UnitQuaternion};
+    use crate::Root;
+
+    const X: f64 = 4_624_583.441_704_027;
+    const Y: f64 = 4_376_484.187_169_384;
+    const Z: f64 = -116_507.929_162_296;
+
+    /// What is written of each number: as it is held.
+    fn written(v: f64) -> f64 {
+        v
+    }
+
+    /// A node placed in an Earth-centred frame, written to JSON with the
+    /// crate's own serializer and read back, keeps every number to the last
+    /// bit: its matrix, and its translation with a rotation and a scale.
+    #[test]
+    fn a_node_far_from_its_origin_round_trips_through_json() {
+        let matrix = [
+            1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, X, Y, Z, 1.0,
+        ];
+        let translation = [X, Y, Z];
+        let rotation = [0.1, -0.2, 0.3, 0.927_361_849_549_570_3];
+        let scale = [1.000_000_1, 0.999_999_9, 2.5];
+        let mut root = Root::default();
+        root.push(Node {
+            matrix: Some(matrix.map(written)),
+            ..Node::default()
+        });
+        root.push(Node {
+            translation: Some(translation.map(written)),
+            rotation: Some(UnitQuaternion(rotation.map(written))),
+            scale: Some(scale.map(written)),
+            ..Node::default()
+        });
+        let text = root.to_string().expect("written");
+        // More digits than an f32 holds: the JSON carries the f64.
+        assert!(text.contains("4624583.441704027"), "{text}");
+        let read = Root::from_str(&text).expect("read back");
+        assert_eq!(read.nodes[0].matrix, Some(matrix), "{text}");
+        assert_eq!(read.nodes[1].translation, Some(translation), "{text}");
+        assert_eq!(
+            read.nodes[1].rotation.map(|r| r.0),
+            Some(rotation),
+            "{text}"
+        );
+        assert_eq!(read.nodes[1].scale, Some(scale), "{text}");
+    }
+}
