@@ -84,6 +84,70 @@ impl Transform {
     }
 }
 
+/// The transform for a `Node`, in the precision of its JSON (f64).
+///
+/// glTF's numbers are JSON numbers. A node placed in an Earth-centred frame,
+/// as 3D Tiles content is, carries translations of millions of metres, where
+/// f32 values are half a metre apart: [`Transform`] holds them rounded, this
+/// holds them as written.
+#[derive(Clone, Debug)]
+pub enum TransformF64 {
+    /// 4x4 transformation matrix in column-major order.
+    Matrix {
+        /// 4x4 matrix.
+        matrix: [[f64; 4]; 4],
+    },
+
+    /// Decomposed TRS properties.
+    Decomposed {
+        /// `[x, y, z]` vector.
+        translation: [f64; 3],
+
+        /// `[x, y, z, w]` quaternion, where `w` is the scalar.
+        rotation: [f64; 4],
+
+        /// `[x, y, z]` vector.
+        scale: [f64; 3],
+    },
+}
+
+impl TransformF64 {
+    /// Returns the matrix representation of this transform, column-major.
+    ///
+    /// If the transform is `Decomposed`, then the matrix is generated with the
+    /// equation `matrix = translation * rotation * scale`.
+    pub fn matrix(self) -> [[f64; 4]; 4] {
+        match self {
+            TransformF64::Matrix { matrix } => matrix,
+            TransformF64::Decomposed {
+                translation: t,
+                rotation: [x, y, z, w],
+                scale: s,
+            } => [
+                [
+                    s[0] * (1.0 - 2.0 * (y * y + z * z)),
+                    s[0] * 2.0 * (x * y + w * z),
+                    s[0] * 2.0 * (x * z - w * y),
+                    0.0,
+                ],
+                [
+                    s[1] * 2.0 * (x * y - w * z),
+                    s[1] * (1.0 - 2.0 * (x * x + z * z)),
+                    s[1] * 2.0 * (y * z + w * x),
+                    0.0,
+                ],
+                [
+                    s[2] * 2.0 * (x * z + w * y),
+                    s[2] * 2.0 * (y * z - w * x),
+                    s[2] * (1.0 - 2.0 * (x * x + y * y)),
+                    0.0,
+                ],
+                [t[0], t[1], t[2], 1.0],
+            ],
+        }
+    }
+}
+
 /// A node in the node hierarchy.
 ///
 /// When a node contains a skin, all its meshes contain `JOINTS_0` and `WEIGHTS_0`
@@ -196,10 +260,31 @@ impl<'a> Node<'a> {
         self.json.name.as_deref()
     }
 
-    /// Returns the node's transform.
+    /// Returns the node's transform, in f32.
+    ///
+    /// A node far from its frame's origin loses precision here: see
+    /// [`Node::transform_f64`].
     pub fn transform(&self) -> Transform {
+        match self.transform_f64() {
+            TransformF64::Matrix { matrix } => Transform::Matrix {
+                matrix: matrix.map(|c| c.map(|v| v as f32)),
+            },
+            TransformF64::Decomposed {
+                translation,
+                rotation,
+                scale,
+            } => Transform::Decomposed {
+                translation: translation.map(|v| v as f32),
+                rotation: rotation.map(|v| v as f32),
+                scale: scale.map(|v| v as f32),
+            },
+        }
+    }
+
+    /// Returns the node's transform as its JSON writes it, in f64.
+    pub fn transform_f64(&self) -> TransformF64 {
         if let Some(m) = self.json.matrix {
-            Transform::Matrix {
+            TransformF64::Matrix {
                 matrix: [
                     [m[0], m[1], m[2], m[3]],
                     [m[4], m[5], m[6], m[7]],
@@ -208,7 +293,7 @@ impl<'a> Node<'a> {
                 ],
             }
         } else {
-            Transform::Decomposed {
+            TransformF64::Decomposed {
                 translation: self.json.translation.unwrap_or([0.0, 0.0, 0.0]),
                 rotation: self.json.rotation.unwrap_or_default().0,
                 scale: self.json.scale.unwrap_or([1.0, 1.0, 1.0]),
@@ -625,5 +710,36 @@ mod tests {
     fn decompose_nonuniform_scale_ms_negative_down() {
         let scale = [10.0, 0.1, -0.1];
         test_decompose_scale(scale);
+    }
+
+    /// A node placed in an Earth-centred frame keeps its translation to the
+    /// last bit of the f64 its JSON writes; the f32 transform keeps the
+    /// values it always gave.
+    #[test]
+    fn a_node_far_from_its_origin_keeps_its_translation() {
+        let (x, y, z) = (
+            4_624_583.441_704_027_f64,
+            4_376_484.187_169_384,
+            -116_507.929_162_296,
+        );
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0,1]}}],
+            "nodes":[{{"matrix":[1,0,0,0,0,0,-1,0,0,1,0,0,{x},{y},{z},1]}},
+                     {{"translation":[{x},{y},{z}]}}]}}"#
+        );
+        let gltf = crate::Gltf::from_slice(json.as_bytes()).expect("gltf");
+        for node in gltf.nodes() {
+            let m = node.transform_f64().matrix();
+            assert_eq!(
+                [m[3][0], m[3][1], m[3][2]],
+                [x, y, z],
+                "node {}",
+                node.index()
+            );
+            let f = node.transform().matrix();
+            assert_eq!([f[3][0], f[3][1], f[3][2]], [x as f32, y as f32, z as f32]);
+            // What f32 holds there is decimetres away.
+            assert!((f64::from(f[3][1]) - y).abs() > 0.1);
+        }
     }
 }
