@@ -288,22 +288,8 @@ impl<'de, T> serde::Deserialize<'de> for Index<T> {
     where
         D: serde::Deserializer<'de>,
     {
-        struct Visitor<T>(marker::PhantomData<T>);
-        impl<T> serde::de::Visitor<'_> for Visitor<T> {
-            type Value = Index<T>;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("index into child of root")
-            }
-
-            fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                Ok(Index::new(value as u32))
-            }
-        }
-        deserializer.deserialize_u64(Visitor::<T>(marker::PhantomData))
+        crate::validation::deserialize_integer(deserializer, u32::MAX as u64)
+            .map(|value| Index::new(value as u32))
     }
 }
 
