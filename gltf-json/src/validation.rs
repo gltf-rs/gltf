@@ -1,4 +1,4 @@
-use serde::{ser, Serialize, Serializer};
+use serde::{de, ser, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::hash::Hash;
 
@@ -110,18 +110,52 @@ impl<T> Validate for Checked<T> {
 }
 
 /// Validates the suitability of 64-bit byte offsets/sizes on 32-bit systems.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    PartialEq,
-    serde_derive::Deserialize,
-    serde_derive::Serialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, serde_derive::Serialize)]
 pub struct USize64(pub u64);
+
+impl<'de> serde::Deserialize<'de> for USize64 {
+    fn deserialize<D: de::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserialize_integer(deserializer, u64::MAX).map(USize64)
+    }
+}
+
+pub(crate) fn deserialize_integer<'de, D: de::Deserializer<'de>>(
+    deserializer: D,
+    max: u64,
+) -> Result<u64, D::Error> {
+    struct Visitor(u64);
+
+    impl de::Visitor<'_> for Visitor {
+        type Value = u64;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            formatter.write_str("a non-negative integer within range")
+        }
+
+        fn visit_u64<E: de::Error>(self, value: u64) -> Result<u64, E> {
+            if value <= self.0 {
+                Ok(value)
+            } else {
+                Err(E::custom("integer out of range"))
+            }
+        }
+
+        fn visit_f64<E: de::Error>(self, value: f64) -> Result<u64, E> {
+            if value.is_finite()
+                && !value.is_sign_negative()
+                && value.fract() == 0.0
+                && value < 9_007_199_254_740_992.0
+                && value <= self.0 as f64
+            {
+                Ok(value as u64)
+            } else {
+                Err(E::custom("expected a non-negative integer within range"))
+            }
+        }
+    }
+
+    deserializer.deserialize_u64(Visitor(max))
+}
 
 impl From<u64> for USize64 {
     fn from(value: u64) -> Self {

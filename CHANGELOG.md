@@ -8,6 +8,10 @@ The top-level `gltf` crate adheres to [Semantic Versioning](http://semver.org/sp
 
 ## Unreleased
 
+### Fixed
+
+- Accept integer-valued JSON numbers for lengths and indices.
+
 ### Added
 
 - Support for the `KHR_animation_pointer` extension.
