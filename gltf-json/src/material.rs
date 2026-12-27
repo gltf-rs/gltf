@@ -136,12 +136,13 @@ impl Material {
         alpha_cutoff: None,
         alpha_mode: Checked::Valid(AlphaMode::Opaque),
         double_sided: false,
+        #[cfg(feature = "names")]
         name: None,
         pbr_metallic_roughness: PbrMetallicRoughness {
-            base_color_factor: PbrBaseColorFactor([0.0, 0.0, 0.0, 0.0]),
+            base_color_factor: PbrBaseColorFactor([1.0; 4]),
             base_color_texture: None,
-            metallic_factor: StrengthFactor(0.0),
-            roughness_factor: StrengthFactor(0.0),
+            metallic_factor: StrengthFactor(1.0),
+            roughness_factor: StrengthFactor(1.0),
             metallic_roughness_texture: None,
             extensions: None,
             #[cfg(feature = "extras")]
