@@ -11,6 +11,7 @@ The top-level `gltf` crate adheres to [Semantic Versioning](http://semver.org/sp
 ### Added
 
 - Support for the `KHR_animation_pointer` extension.
+- Add `Document::default_material` to access the default material directly.
 
 ### Added
 
