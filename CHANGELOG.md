@@ -16,6 +16,11 @@ The top-level `gltf` crate adheres to [Semantic Versioning](http://semver.org/sp
 
 - New feature flag `allow_empty_animation_target_node` to be able to parse newer animated assets.
 
+### Fixed
+
+- Use the glTF base color, metallic, and roughness defaults for primitives without a material.
+- Fix building the default material and sampler without the `names` feature.
+
 ## [1.4.1] - 2024-05-09
 
 ### Added

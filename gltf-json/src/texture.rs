@@ -169,10 +169,11 @@ pub struct Sampler {
 }
 
 impl Sampler {
-    // A const version of the material returned when calling [`Sampler::default`]
+    // A const version of the sampler returned when calling [`Sampler::default`]
     pub const DEFAULT_SAMPLER: Sampler = Sampler {
         mag_filter: None,
         min_filter: None,
+        #[cfg(feature = "names")]
         name: None,
         wrap_s: Checked::Valid(WrappingMode::Repeat),
         wrap_t: Checked::Valid(WrappingMode::Repeat),
