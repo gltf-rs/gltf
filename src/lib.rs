@@ -507,6 +507,13 @@ impl Document {
         })
     }
 
+    /// Returns the default material used by primitives without an explicit material.
+    ///
+    /// This material has no index and is not included in [`Document::materials`].
+    pub fn default_material(&self) -> Material<'_> {
+        Material::default(self)
+    }
+
     /// Returns an `Iterator` that visits the materials of the glTF asset.
     pub fn materials(&self) -> iter::Materials<'_> {
         iter::Materials {

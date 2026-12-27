@@ -126,3 +126,17 @@ fn test_sparse_accessor_without_base_buffer_view_yield_all_values() {
         assert_eq!(o - EXPECTED_OUTPUTS[i], 0.0);
     }
 }
+
+#[test]
+fn test_default_material_with_explicit_materials() {
+    let gltf = gltf::Gltf::from_slice(
+        br#"{"asset": {"version": "2.0"}, "materials": [{"doubleSided": true}]}"#,
+    )
+    .unwrap();
+
+    let material = gltf.default_material();
+    assert_eq!(material.index(), None);
+    assert!(!material.double_sided());
+    assert_eq!(gltf.materials().len(), 1);
+    assert!(gltf.materials().next().unwrap().double_sided());
+}
