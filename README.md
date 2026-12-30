@@ -31,12 +31,12 @@ See the [crate documentation](https://docs.rs/gltf) for example usage.
 
 #### Extras and names
 
-By default, `gltf` ignores all `extras` and `names` included with glTF assets. You can negate this by enabling the `extras` and `names` features, respectively.
+The `names` feature is enabled by default. Enable the `extras` feature to read application-defined JSON extras and to load assets with application-specific vertex attributes (semantics prefixed with `_`, such as `_TEMPERATURE`). Without `extras`, the validating loader rejects such vertex attribute semantics.
 
 ```toml
 [dependencies.gltf]
 version = "1.4"
-features = ["extras", "names"]
+features = ["extras"]
 ```
 
 #### glTF extensions

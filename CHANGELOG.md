@@ -16,6 +16,10 @@ The top-level `gltf` crate adheres to [Semantic Versioning](http://semver.org/sp
 
 - New feature flag `allow_empty_animation_target_node` to be able to parse newer animated assets.
 
+### Fixed
+
+- Clarify the default `names` feature and the `extras` requirement for custom vertex attribute semantics in the README.
+
 ## [1.4.1] - 2024-05-09
 
 ### Added
